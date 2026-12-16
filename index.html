@@ -1199,7 +1199,7 @@
 
     .kpi-sparkline circle {
       fill: var(--glow, var(--cyan));
-      stroke: var(--panel-strong);
+      stroke: var(--surface);
       stroke-width: 1.5;
     }
 
@@ -1332,14 +1332,16 @@
       width: 230px;
       height: 230px;
       border-radius: 50%;
-      background: conic-gradient(
-        var(--cyan) 0 21.4%,
-        var(--purple) 21.4% 52.1%,
-        var(--pink) 52.1% 78.7%,
-        var(--amber) 78.7% 92.6%,
-        #586580 92.6% 100%
-      );
       box-shadow: 0 0 30px rgba(79, 220, 255, 0.12);
+    }
+
+    .donut-chart {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .donut::after {
@@ -2309,6 +2311,7 @@
           </div>
           <div class="donut-layout">
             <div class="donut" id="model-donut">
+              <canvas class="donut-chart" width="460" height="460" aria-hidden="true"></canvas>
               <div class="donut-center"><strong id="model-donut-count">0</strong><span>Models</span></div>
             </div>
             <div class="legend" id="model-donut-legend"></div>
@@ -2973,19 +2976,35 @@
       const shift = document.getElementById("toolbar-shift").value || "ALL";
       const items = aggregate(start, end, model, shift).sort((a, b) => b.ng - a.ng).slice(0, 5);
       const total = items.reduce((sum, item) => sum + item.ng, 0);
-      const colors = ["var(--cyan)", "var(--purple)", "var(--pink)", "var(--amber)", "#586580"];
-      let cursor = 0;
-      const segments = items.map((item, index) => {
-        const percent = total ? item.ng / total * 100 : 0;
-        const segment = `${colors[index]} ${cursor.toFixed(1)}% ${(cursor + percent).toFixed(1)}%`;
-        cursor += percent;
-        return segment;
-      });
-
+      const colors = ["--cyan", "--purple", "--pink", "--amber"]
+        .map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim())
+        .concat("#586580");
       const donut = document.getElementById("model-donut");
-      donut.style.background = segments.length
-        ? `conic-gradient(${segments.join(",")})`
-        : "conic-gradient(rgba(148,163,184,.18) 0 100%)";
+      const chart = donut.querySelector(".donut-chart");
+      const context = chart.getContext("2d");
+      const center = chart.width / 2;
+      const radius = chart.width * 0.39;
+      context.clearRect(0, 0, chart.width, chart.height);
+      context.lineWidth = chart.width * 0.19;
+      context.lineCap = "butt";
+      if (total) {
+        let angle = -Math.PI / 2;
+        items.forEach((item, index) => {
+          const endAngle = angle + item.ng / total * Math.PI * 2;
+          if (endAngle > angle) {
+            context.beginPath();
+            context.arc(center, center, radius, angle, endAngle);
+            context.strokeStyle = colors[index];
+            context.stroke();
+          }
+          angle = endAngle;
+        });
+      } else {
+        context.beginPath();
+        context.arc(center, center, radius, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(148,163,184,.18)";
+        context.stroke();
+      }
       donut.querySelectorAll(".donut-label").forEach((label) => label.remove());
       if (total) {
         let labelCursor = 0;
