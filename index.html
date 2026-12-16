@@ -247,6 +247,48 @@
       gap: 10px;
     }
 
+    .save-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .save-count,
+    .save-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .save-count {
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      color: var(--muted);
+    }
+
+    .save-badge {
+      gap: 7px;
+      background: linear-gradient(120deg, #2563eb, #7c3aed);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
+    }
+
+    .save-badge svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
     .screenshot-button {
       display: inline-flex;
       align-items: center;
@@ -957,11 +999,6 @@
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(237, 244, 251, 0.92));
     }
 
-    :root[data-theme="light"] .status {
-      background: rgba(21, 128, 61, 0.08);
-      color: #166534;
-    }
-
     :root[data-theme="light"] .chart-label {
       fill: #64748b;
     }
@@ -1027,27 +1064,6 @@
       margin: 7px 0 0;
       color: var(--muted);
       font-size: 13px;
-    }
-
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 9px 14px;
-      border: 1px solid rgba(74, 222, 128, 0.22);
-      border-radius: 999px;
-      background: rgba(74, 222, 128, 0.08);
-      color: #bbf7d0;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 12px var(--green);
     }
 
     .kpi-grid {
@@ -1768,10 +1784,6 @@
         align-items: flex-start;
       }
 
-      .status {
-        display: none;
-      }
-
       .topbar-actions {
         flex-direction: column;
       }
@@ -2042,7 +2054,13 @@
             <span id="screenshot-button-label">Chụp ảnh</span>
           </button>
           <span class="screenshot-message" id="screenshot-message" role="status" aria-live="polite" data-html2canvas-ignore="true" hidden></span>
-          <div class="status"><span class="status-dot"></span>Dữ liệu đã cập nhật</div>
+          <div class="save-meta" aria-live="polite">
+            <span class="save-count" id="header-record-count">0 bản ghi</span>
+            <span class="save-badge">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+              <span id="save-status-text">Dữ liệu mẫu</span>
+            </span>
+          </div>
           <div class="clock-card" aria-label="Thời gian hiện tại tại Việt Nam">
             <span class="clock-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
@@ -2501,7 +2519,7 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">Nhập dữ liệu OQC</h2>
-              <p class="card-caption">Chọn file Excel, CSV hoặc JSON để cập nhật dashboard</p>
+              <p class="card-caption">Chọn file Excel, CSV hoặc JSON để cập nhật dashboard · dữ liệu tự lưu trong trình duyệt</p>
             </div>
             <span class="pill" id="data-record-count">0 dòng</span>
           </div>
@@ -2516,7 +2534,6 @@
             </div>
             <div class="import-actions">
               <button class="small-button primary" id="upload-data" type="button" disabled>Nạp dữ liệu</button>
-              <button class="small-button" id="save-data" type="button">Lưu dữ liệu</button>
               <button class="small-button" id="backup-json" type="button">Sao lưu</button>
               <button class="small-button danger" id="delete-data" type="button">Xóa tất cả</button>
             </div>
@@ -2593,6 +2610,7 @@
       } catch (error) {
         localStorage.removeItem("oqc-daily-data");
         localStorage.removeItem("oqc-data-source");
+        localStorage.removeItem("oqc-saved-at");
       }
     }
     const defaultDataSourceName = "KPI OQC FRONT-SUB ngày 08.12.xlsx · Sheet Overview / DATA";
@@ -3864,22 +3882,12 @@
     }
 
     document.getElementById("latest-period").addEventListener("click", () => {
-      if (!setDashboardPeriodToLatest()) return;
+      if (!setDashboardPeriodToLatest("day")) return;
       applyFilters();
     });
 
     document.getElementById("reset-period").addEventListener("click", () => {
-      periodFilter.value = "month";
-      periodValue.type = "month";
-      periodValue.value = "2026-12";
-      document.getElementById("toolbar-year").value = "2026";
-      document.getElementById("toolbar-month").value = "12";
-      document.getElementById("toolbar-week").value = "50";
-      document.getElementById("toolbar-day").value = "8";
-      document.getElementById("toolbar-model").value = "ALL";
-      document.getElementById("toolbar-shift").value = "ALL";
-      modelFilter.value = "ALL";
-      syncPeriodToolbar();
+      if (!setDashboardPeriodToLatest("day")) return;
       applyFilters();
     });
 
@@ -4091,7 +4099,8 @@
       renderRankingTables();
       selectedModel = "";
       applyFilters();
-      document.getElementById("import-status").textContent = `Đã nhập ${number(dailyData.length)} dòng từ ${fileName}`;
+      document.getElementById("import-status").textContent =
+        `Đã nhập ${number(dailyData.length)} dòng từ ${fileName} · tự lưu trong trình duyệt`;
       document.getElementById("data-record-count").textContent = `${number(dailyData.length)} dòng`;
     }
 
@@ -4105,9 +4114,50 @@
         sourceDate ? `Cập nhật dashboard: ${sourceDate[1]}` : "Cập nhật dashboard";
     }
 
+    function updateSaveIndicator(savedAt) {
+      const count = document.getElementById("header-record-count");
+      const label = document.getElementById("save-status-text");
+      if (count) count.textContent = `${number(dailyData.length)} bản ghi`;
+      if (!label) return;
+
+      let timestamp = savedAt || localStorage.getItem("oqc-saved-at");
+      if (!timestamp && hasSavedDailyData) {
+        timestamp = new Date().toISOString();
+        localStorage.setItem("oqc-saved-at", timestamp);
+      }
+      if (!timestamp) {
+        label.textContent = hasSavedDailyData ? "Đã lưu" : "Dữ liệu mẫu";
+        return;
+      }
+      const date = new Date(timestamp);
+      label.textContent = Number.isNaN(date.getTime())
+        ? "Đã lưu"
+        : `Đã lưu ${new Intl.DateTimeFormat("vi-VN", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(date)}`;
+    }
+
     function persistDailyData() {
+      const savedAt = new Date().toISOString();
       localStorage.setItem("oqc-daily-data", JSON.stringify(dailyData));
       localStorage.setItem("oqc-data-source", dataSourceName);
+      localStorage.setItem("oqc-saved-at", savedAt);
+      hasSavedDailyData = true;
+      updateSaveIndicator(savedAt);
+    }
+
+    function downloadJsonFile(fileName, contents) {
+      const blob = new Blob([contents], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     async function importFile(file) {
@@ -4180,32 +4230,19 @@
 
     document.getElementById("upload-data").addEventListener("click", savePendingImport);
 
-    document.getElementById("save-data").addEventListener("click", () => {
-      const status = document.getElementById("import-status");
-      try {
-        persistDailyData();
-        status.textContent = `Đã lưu ${number(dailyData.length)} dòng vào trình duyệt`;
-      } catch (error) {
-        status.textContent = `Lỗi lưu dữ liệu: ${error.message}`;
-      }
-    });
-
     document.getElementById("backup-json").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(dailyData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "oqc-backup.json";
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJsonFile("oqc-backup.json", JSON.stringify(dailyData, null, 2));
     });
 
     document.getElementById("delete-data").addEventListener("click", () => {
       dailyData = JSON.parse(JSON.stringify(embeddedDailyData));
       localStorage.removeItem("oqc-daily-data");
       localStorage.removeItem("oqc-data-source");
+      localStorage.removeItem("oqc-saved-at");
+      hasSavedDailyData = false;
       dataSourceName = defaultDataSourceName;
       renderDataSourceLabels();
+      updateSaveIndicator();
       refreshModels();
       setRankingDateToLatest();
       refreshRankingShiftOptions();
@@ -4236,12 +4273,14 @@
     }
 
     updatePeriodInput();
+    setDashboardPeriodToLatest("day");
     syncPeriodToolbar();
     applyFilters();
     setRankingDateToLatest();
     refreshRankingShiftOptions();
     renderRankingTables();
     renderDataSourceLabels();
+    updateSaveIndicator();
     if (hasSavedDailyData) {
       document.getElementById("import-status").textContent =
         dataSourceName === unknownSavedDataSourceName
